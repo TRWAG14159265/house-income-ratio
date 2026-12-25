@@ -1,0 +1,4 @@
+data/income_raw.csv
+data/*.parquet
+__pycache__/
+.DS_Store
