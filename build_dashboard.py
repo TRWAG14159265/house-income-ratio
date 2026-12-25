@@ -112,23 +112,27 @@ def build_payload(income_dir: Path, sales_path: Path) -> dict:
             rows.sort(key=lambda x: (CITY_ORDER.index(x["city"]) if x["city"] in CITY_ORDER else 99, -(x["ratio_med"] or 0)))
             stats_by_combo[f"{r_key}|{g}"] = rows
 
-    # Top/Bottom 15 villages by median income (optional)
+    # Top/Bottom 15 villages by median income (ALL + per city, >= 100 households)
     vil_path = income_dir / "income_villages.parquet"
-    top_v, bot_v = [], []
+    villages_by_city: dict[str, dict[str, list[dict]]] = {}
     if vil_path.exists():
-        vdf = pd.read_parquet(vil_path)
-        vdf = vdf[vdf["households"].fillna(0) >= 100].sort_values("median_10k", ascending=False)
+        vdf_all = pd.read_parquet(vil_path)
+        vdf_all = vdf_all[vdf_all["households"].fillna(0) >= 100].copy()
         cols = ["city", "district", "village", "households", "median_10k", "mean_10k"]
-        top_v = vdf.head(15)[cols].to_dict(orient="records")
-        bot_v = vdf.tail(15).sort_values("median_10k")[cols].to_dict(orient="records")
+        for c_key in ["ALL"] + CITY_ORDER:
+            sub_v = vdf_all if c_key == "ALL" else vdf_all[vdf_all["city"] == c_key]
+            sub_v = sub_v.sort_values("median_10k", ascending=False)
+            villages_by_city[c_key] = {
+                "top": sub_v.head(15)[cols].to_dict(orient="records"),
+                "bottom": sub_v.tail(15).sort_values("median_10k")[cols].to_dict(orient="records"),
+            }
 
     return {
         "max_year": max_year,
         "min_year": int(sales["year"].min()),
         "district_count": len(inc_dist),
         "stats": stats_by_combo,
-        "top_villages": top_v,
-        "bottom_villages": bot_v,
+        "villages_by_city": villages_by_city,
     }
 
 
@@ -245,11 +249,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
   <div class="grid-2" id="villageSection" style="display:none;">
     <div class="card">
-      <div style="font-weight:600;margin-bottom:8px;">🏆 北北基宜 所得中位數最高 Top 15 村里（≥100戶）</div>
+      <div id="topVilTitle" style="font-weight:600;margin-bottom:8px;">🏆 北北基宜 所得中位數最高 Top 15 村里（≥100戶）</div>
       <div class="table-scroll"><table><thead><tr><th>縣市</th><th>行政區</th><th>村里</th><th>中位數(萬)</th><th>平均(萬)</th><th>戶數</th></tr></thead><tbody id="topVilBody"></tbody></table></div>
     </div>
     <div class="card">
-      <div style="font-weight:600;margin-bottom:8px;">📍 北北基宜 所得中位數最低 Top 15 村里（≥100戶）</div>
+      <div id="botVilTitle" style="font-weight:600;margin-bottom:8px;">📍 北北基宜 所得中位數最低 Top 15 村里（≥100戶）</div>
       <div class="table-scroll"><table><thead><tr><th>縣市</th><th>行政區</th><th>村里</th><th>中位數(萬)</th><th>平均(萬)</th><th>戶數</th></tr></thead><tbody id="botVilBody"></tbody></table></div>
     </div>
   </div>
@@ -297,6 +301,7 @@ function render(){
   renderMap(rows);
   renderScatter(rows);
   renderTable(rows);
+  renderVillages();
 }
 function renderKpis(rows){
   const valid = rows.filter(r => r.ratio_med != null);
@@ -373,16 +378,22 @@ function renderTable(rows){
     </tr>`).join('');
 }
 function renderVillages(){
-  if(!PAYLOAD.top_villages.length) return;
+  const group = (PAYLOAD.villages_by_city || {})[curCity] || (PAYLOAD.villages_by_city || {}).ALL;
+  if(!group || !group.top || !group.top.length){
+    document.getElementById('villageSection').style.display = 'none';
+    return;
+  }
   document.getElementById('villageSection').style.display = 'grid';
+  const label = curCity === 'ALL' ? '北北基宜' : curCity;
+  document.getElementById('topVilTitle').textContent = `🏆 ${label} 所得中位數最高 Top 15 村里（≥100戶）`;
+  document.getElementById('botVilTitle').textContent = `📍 ${label} 所得中位數最低 Top 15 村里（≥100戶）`;
   const rowHtml = v => `<tr><td>${v.city}</td><td>${v.district}</td><td><b>${v.village}</b></td><td>${fmt(v.median_10k)}</td><td>${fmt(v.mean_10k)}</td><td>${fmt(v.households,0)}</td></tr>`;
-  document.getElementById('topVilBody').innerHTML = PAYLOAD.top_villages.map(rowHtml).join('');
-  document.getElementById('botVilBody').innerHTML = PAYLOAD.bottom_villages.map(rowHtml).join('');
+  document.getElementById('topVilBody').innerHTML = group.top.map(rowHtml).join('');
+  document.getElementById('botVilBody').innerHTML = group.bottom.map(rowHtml).join('');
 }
 
 initMap();
 render();
-renderVillages();
 </script>
 </body>
 </html>
