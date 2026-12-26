@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pandas as pd
 
-TARGET_CITIES = {"臺北市", "台北市", "新北市", "基隆市", "宜蘭縣"}
+TARGET_CITIES = {"臺北市", "台北市", "新北市", "基隆市", "宜蘭縣", "桃園市"}
 
 
 def norm_city(name: str) -> str:
@@ -85,7 +85,7 @@ def parse_income_df(df: pd.DataFrame) -> pd.DataFrame:
         out["district"] = area_s.str.slice(3).str.strip()
         out["village"] = df[col_vil].astype(str).str.strip() if col_vil else ""
 
-    out = out[out["city"].isin({"台北市", "新北市", "基隆市", "宜蘭縣"})].copy()
+    out = out[out["city"].isin({"台北市", "新北市", "基隆市", "宜蘭縣", "桃園市"})].copy()
     out["households"] = to_num(df.loc[out.index, col_hh]) if col_hh else None
     out["total_k"] = to_num(df.loc[out.index, col_total]) if col_total else None
     # 財政部 CSV 單位為「千元」，換算為「萬元」（÷ 10）
@@ -96,7 +96,7 @@ def parse_income_df(df: pd.DataFrame) -> pd.DataFrame:
 
     out = out.dropna(subset=["median_10k", "mean_10k"])
     # 排除區層級為空或「其他」
-    out = out[out["district"].ne("") & out["district"].ne("nan")]
+    out = out[out["district"].ne("") & out["district"].ne("nan") & out["district"].ne("其他")]
     return out.reset_index(drop=True)
 
 
@@ -170,7 +170,7 @@ def main() -> int:
     raw_df = read_csv_auto(raw_bytes)
     print(f"[INFO] 原始資料筆數：{len(raw_df):,}，欄位：{list(raw_df.columns)}")
     clean = parse_income_df(raw_df)
-    print(f"[INFO] 北北基宜篩選後：{len(clean):,} 筆（含村里明細）")
+    print(f"[INFO] 北北基宜桃篩選後：{len(clean):,} 筆（含村里明細）")
 
     # 儲存村里級（不含「合計」列）
     v_only = clean[~clean["village"].isin({"合計", "總計", "", "nan"})].copy()

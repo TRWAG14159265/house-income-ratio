@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-CITY_ORDER = ["台北市", "新北市", "基隆市", "宜蘭縣"]
+CITY_ORDER = ["台北市", "新北市", "基隆市", "宜蘭縣", "桃園市"]
 
 DISTRICT_COORDS: dict[str, tuple[float, float]] = {
     "台北市|中正區": (25.0324, 121.5182), "台北市|大同區": (25.0635, 121.5130),
@@ -50,6 +50,13 @@ DISTRICT_COORDS: dict[str, tuple[float, float]] = {
     "宜蘭縣|員山鄉": (24.7450, 121.7200), "宜蘭縣|冬山鄉": (24.6360, 121.7920),
     "宜蘭縣|五結鄉": (24.6850, 121.7980), "宜蘭縣|三星鄉": (24.6660, 121.6520),
     "宜蘭縣|大同鄉": (24.6200, 121.5500), "宜蘭縣|南澳鄉": (24.4620, 121.7990),
+    "桃園市|桃園區": (24.9936, 121.3010), "桃園市|中壢區": (24.9537, 121.2250),
+    "桃園市|平鎮區": (24.9457, 121.2183), "桃園市|八德區": (24.9310, 121.2845),
+    "桃園市|楊梅區": (24.9075, 121.1458), "桃園市|蘆竹區": (25.0456, 121.2925),
+    "桃園市|大溪區": (24.8805, 121.2869), "桃園市|龍潭區": (24.8648, 121.2165),
+    "桃園市|龜山區": (24.9924, 121.3375), "桃園市|大園區": (25.0645, 121.1965),
+    "桃園市|觀音區": (25.0358, 121.0825), "桃園市|新屋區": (24.9722, 121.1060),
+    "桃園市|復興區": (24.8195, 121.3515),
 }
 
 
@@ -141,7 +148,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>北北基宜 房價所得比地圖</title>
+  <title>北北基宜桃 房價所得比地圖</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E%F0%9F%92%B0%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -181,18 +188,19 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <div class="wrap">
   <header>
     <div>
-      <h1>💰 北北基宜 房價所得比地圖</h1>
+      <h1>💰 北北基宜桃 房價所得比地圖</h1>
       <div class="sub">交叉比對：內政部實價登錄（住宅總價中位數）÷ 財政部綜合所得稅（家戶所得中位數）</div>
     </div>
     <button id="themeBtn" onclick="toggleTheme()">🌙 深色</button>
   </header>
 
   <div class="controls">
-    <button class="city-btn active" data-city="ALL" onclick="setCity('ALL')">全部 4 縣市</button>
+    <button class="city-btn active" data-city="ALL" onclick="setCity('ALL')">全部 5 縣市</button>
     <button class="city-btn" data-city="台北市" onclick="setCity('台北市')">台北市</button>
     <button class="city-btn" data-city="新北市" onclick="setCity('新北市')">新北市</button>
     <button class="city-btn" data-city="基隆市" onclick="setCity('基隆市')">基隆市</button>
     <button class="city-btn" data-city="宜蘭縣" onclick="setCity('宜蘭縣')">宜蘭縣</button>
+    <button class="city-btn" data-city="桃園市" onclick="setCity('桃園市')">桃園市</button>
     <select id="rangeSel" onchange="render()">
       <option value="latest1">實價登錄：最新年度</option>
       <option value="recent3" selected>實價登錄：近 3 年</option>
@@ -384,7 +392,7 @@ function renderVillages(){
     return;
   }
   document.getElementById('villageSection').style.display = 'grid';
-  const label = curCity === 'ALL' ? '北北基宜' : curCity;
+  const label = curCity === 'ALL' ? '北北基宜桃' : curCity;
   document.getElementById('topVilTitle').textContent = `🏆 ${label} 所得中位數最高 Top 15 村里（≥100戶）`;
   document.getElementById('botVilTitle').textContent = `📍 ${label} 所得中位數最低 Top 15 村里（≥100戶）`;
   const rowHtml = v => `<tr><td>${v.city}</td><td>${v.district}</td><td><b>${v.village}</b></td><td>${fmt(v.median_10k)}</td><td>${fmt(v.mean_10k)}</td><td>${fmt(v.households,0)}</td></tr>`;
